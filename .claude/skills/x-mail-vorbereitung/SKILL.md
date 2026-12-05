@@ -1,6 +1,6 @@
 ---
 name: x-mail-vorbereitung
-description: Posteingang-Kette (A-1049) – jede Mail aus job.bezug.mails (alle Postfächer, deren Mails EXAVA speichert) nur über mail_lesen lesen, einordnen (werbung | benachrichtigung | info_beleg | arbeit) und sofort melden; nur bei arbeit den Fall vollständig recherchieren und einen abschließenden, belegten Antwortentwurf (bei Dritten in der Kette zusätzlich getrennte Entwürfe; bei fehlendem Sachverhalt Optionen mit je fertigem Entwurf, A-1118) nur in EXAVA speichern (save_draft, Freigabe im Dashboard) – kein Versand, kein nativer Gmail-Entwurf. Verwenden nur in der EXAVA-Hintergrundarbeit bei Aufträgen mit skill x-mail-vorbereitung bzw. art mail_vorbereitung.
+description: Posteingang-Kette (A-1049) – jede Mail aus job.bezug.mails (alle Postfächer, deren Mails EXAVA speichert) nur über mail_lesen lesen, einordnen (werbung | benachrichtigung | info_beleg | arbeit) und sofort melden; nur bei arbeit den Fall vollständig recherchieren und genau einen abschließenden, belegten Antwortentwurf mit den 4 Fassungen (bei Dritten in der Kette zusätzlich getrennte Entwürfe; keine Optionen, keine Rückfrage – A-1272) nur in EXAVA speichern (save_draft, Freigabe im Dashboard) – kein Versand, kein nativer Gmail-Entwurf. Verwenden nur in der EXAVA-Hintergrundarbeit bei Aufträgen mit skill x-mail-vorbereitung bzw. art mail_vorbereitung.
 effort: max
 ---
 
