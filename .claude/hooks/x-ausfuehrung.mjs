@@ -4,6 +4,7 @@
 // Auftrags aus (POST /api/x/freigabe-pruefen und /api/x/versand-melden ohne Authorization-Kopf, lib/x/connector/hook.ts, PR 1).
 //   post (PostToolUse, jedes MCP-Werkzeug): arbeit_holen von „EXAVA Hintergrund“ → Lease des gelieferten Auftrags nach .exava/lease.json (Claude schreibt sie nie selbst; ohne Auftrag geleert;
 //            A-901: mit lease_generation – hintergrund-policy.mjs setzt die Lease in ingest_document des Helfers x-scan ein).
+//            A-1357b (E-1581): mit skill (anweisung.skill bzw. job.skill, skillVon) – die Policy lässt Laufwerk-Lesen nur in LAUFWERK_SKILLS zu (Einzug, Ablage, Datei-Berechtigung).
 //            Drive get_file_permissions im Auftrag ablage: Ordner mit einem verbundenen Postfach als Eigentümer → lease.ordner (A-534, G7: Ordner anlegen und hochladen nur in eigene Ordner);
 //            A-924 AM ORT: nur Eigentümer-Rechte (nicht geteilt) → lease.ungeteilt; arbeit_holen mit job.bezug.umbenennen → lease.umbenennen (die Policy lässt nur diese Namen am Ort zu).
 //            A-924 Erweiterung: ebenso im Drive-Fenster (Konto aus job.bezug.verbindungen); heartbeat_job → Namen mit file_id aus der Antwort (dokumente.namen) nach lease.umbenennen;
@@ -16,11 +17,9 @@
 //            in ihrem bestätigten Quellordner (Elternordner bzw. search_files parentId = '<quelle>') → lease.quell_dateien – die Policy lässt den Ortswechsel nur dann zu (einsammelnVerschieben).
 //            prepare_file_upload von „EXAVA Hintergrund“: Host der upload_url → lease.upload_hosts (A-531 COMPLIANCE H2: die Policy lässt curl PUT nur dorthin).
 //            A-600 FOLGE: ebenso exava_datei_lesen – Host der download_url → lease.upload_hosts (die Policy lässt curl -o nur von dort zu).
-//            A-608 BELEG-ORIGINAL (E-1120 Regel 1): Drive download_file_content im Auftrag belegsuche → der Hook selbst schreibt das Original (PDF/JPEG/PNG/TIFF, ≤ 20 MiB, Magic Bytes)
-//            nach arbeit/drive-<fileId>.<endung> und merkt die SHA-256 in lease.originale; die Policy lässt curl PUT im Auftrag belegsuche nur für eine gemerkte Prüfsumme zu.
-//            A-846 (E-1143): ebenso in den Entwurfsaufträgen SPIEGEL_ARTEN (Original für den Anhang eines Entwurfs, EXAVA-Storage) – prepare_file_upload purpose dokument_original
+//            A-846 (E-1143): Drive download_file_content in den Entwurfsaufträgen SPIEGEL_ARTEN → der Hook selbst schreibt das Original (PDF/JPEG/PNG/TIFF, ≤ 20 MiB, Magic Bytes)
+//            nach arbeit/drive-<fileId>.<endung> und merkt die SHA-256 in lease.originale (A-1357b, E-1581: im Auftrag belegsuche nicht mehr – das Original liegt in EXAVA); prepare_file_upload purpose dokument_original
 //            merkt URL und Prüfsumme in lease.spiegel; die Policy lässt curl PUT dorthin nur für genau dieses gemerkte Original zu.
-//            A-657/A-658: arbeit_holen eines Belegsuche-Auftrags mit job.bezug.csv → lease.csv (die Policy lässt dann Write und Upload der CSV zu).
 //            A-642: Ist das Ergebnis größer als MAX_MCP_OUTPUT_TOKENS, liest der Hook die von Claude Code gespeicherte Ausgabe (<session_id>/tool-results/, gespeicherteAusgabe).
 //            A-1080: Binär-Blöcke (eingebettete Ressource, Bild) legt Claude Code als eigene Datei mcp-<server>-blob-<zeit>-<zufall>.<endung> im selben Ordner ab und meldet nur
 //            „Binary content (…) saved to <pfad>“ bzw. „[Image: source: <pfad>]“ – der Hook liest genau diese Datei (binaerDatei: ein Zeiger, Ordner der Sitzung, Server des Aufrufs,
@@ -468,15 +467,15 @@ export function binaerDatei(eingabe, o = {}) {
     return st.size > ORIGINAL_MAX ? { grund: "zeiger_zu_gross" } : { buf: readFileSync(pfad) };
   } catch { return { grund: "zeiger_keine_datei" }; }
 }
-/** A-608 BELEG-ORIGINAL: im Auftrag belegsuche Drive download_file_content (base64) → Datei unter arbeit/ und SHA-256 in lease.originale (A-1142: Gmail-Anhänge nicht mehr – Mails nur über EXAVA)
- *  (höchstens ORIGINALE_MAX); A-659: im Auftrag ablage nur die Drive-Datei unter arbeit/ (Prüfsumme per sha256sum, wenn Drive keine sha256Checksum liefert – nie ein Original); sonst nichts (fail closed).
+/** A-846: in den Entwurfsaufträgen (SPIEGEL_ARTEN) Drive download_file_content (base64) → Datei unter arbeit/ und SHA-256 in lease.originale (A-1142: Gmail-Anhänge nicht mehr – Mails nur
+ *  über EXAVA; A-1357b: im Auftrag belegsuche nicht mehr, E-1581) (höchstens ORIGINALE_MAX); A-659: im Auftrag ablage nur die Drive-Datei unter arbeit/ (Prüfsumme per sha256sum, wenn Drive keine sha256Checksum liefert – nie ein Original); sonst nichts (fail closed).
  *  A-1080: dritte Quelle bei Drive – die vom Client gemeldete Binärdatei (binaerDatei); sie geht dem Base64-Feld vor (ein Bildblock kann verkleinert sein). Nennt die Antwort einen
  *  Datei-Datensatz mit ID, muss es die angefragte sein. Rückgabe: null = abgelegt bzw. nicht zuständig, sonst das Kürzel, warum ein Drive-Download keine Datei unter arbeit/ ergab. */
 function originalMerken(eingabe, env, o = {}) {
   let l; try { l = JSON.parse(readFileSync(leasePfad(env), "utf8")); } catch { return null; }
   const id = eingabe.tool_input?.fileId;
   const nurDatei = UMBENENNEN_ARTEN.has(l?.art); // A-659: Ablage braucht nur die Bytes für die Prüfsumme; A-924 Erweiterung: ebenso das Drive-Fenster (Erstaufnahme)
-  if (!l || (l.art !== "belegsuche" && !SPIEGEL_ARTEN.has(l.art) && !nurDatei) || !leaseLesen(env) || typeof id !== "string" || !/^[A-Za-z0-9_-]{6,120}$/.test(id)) return null; // A-846: SPIEGEL_ARTEN
+  if (!l || (!SPIEGEL_ARTEN.has(l.art) && !nurDatei) || !leaseLesen(env) || typeof id !== "string" || !/^[A-Za-z0-9_-]{6,120}$/.test(id)) return null; // A-846: SPIEGEL_ARTEN
   const objekte = alleObjekte(eingabe.tool_response);
   if (objekte.some((x) => x.isError === true || x.is_error === true)) return null;
   const felder = ["blob", "data", "base64Content", "content", "contentBase64"];
@@ -553,6 +552,8 @@ function ordnerBestaetigen(eingabe, env) {
 
 /** PostToolUse: Lease aus arbeit_holen ablegen bzw. einen ausgeführten gesteuerten Aufruf melden. Immer Exit 0 (nach dem Aufruf lässt sich nichts mehr sperren).
  *  A-1080: `jetzt` (ms) nur für den Test der Zeiger-Frist; stdout trägt allein den Hinweis ohneDatei. */
+/** A-1357b (E-1581): Skill des Auftrags für die Lease – die ausgelieferte Anweisung (anweisung.skill) vor job.skill; nur die Form x-…, sonst null (Laufwerk gesperrt). Rein. */
+export const skillVon = (o) => [o?.anweisung?.skill, o?.job?.skill].find((k) => typeof k === "string" && /^x-[a-z-]{2,40}$/.test(k)) ?? null;
 export async function nachher(eingabe, { env = process.env, f = fetch, jetzt } = {}) {
   if (eingabe?.tool_name === "WebSearch") { webMerken(env, trefferAdressen(eingabe.tool_response)); return { code: 0 }; } // A-626 WEB
   if (eingabe?.tool_name === "WebFetch") { await seiteMerken(eingabe, env, f); return { code: 0 }; } // A-626 WEB
@@ -563,7 +564,7 @@ export async function nachher(eingabe, { env = process.env, f = fetch, jetzt } =
     const o = antwortObjekte(eingabe.tool_response).find(lease) ?? (() => { try { return gespeicherteAusgabe(eingabe, null, { vollForm: true }).find((x) => lease(x) && typeof x.job.id === "string"); } catch { return undefined; } })();
     mkdirSync(join(projekt(env), ".exava"), { recursive: true });
     mkdirSync(join(projekt(env), "arbeit"), { recursive: true }); // A-632 FOLGE: curl -o legt keinen Ordner an – arbeit/ steht vor dem ersten Laden
-    leaseSchreiben(env, JSON.stringify(o ? { job_id: o.job.id, lauf_id: o.lauf_id, lease_token: o.lease_token, ...(Number.isInteger(o.lease_generation) ? { lease_generation: o.lease_generation } : {}) /* A-901: Lease-Weitergabe an x-scan */, ...(o.messung === 2 ? { messung: 2 } : {}) /* A-1071 P1: Messform des Servers */, ...(o.preisfelder === 1 ? { preisfelder: 1 } : {}) /* A-1119: Server kennt die Preisfelder */, ...(typeof o.silo === "string" ? { silo: o.silo } : {}), ...(typeof o.job.art === "string" ? { art: o.job.art } : {}), ...(o.job.art === "belegsuche" && o.job.bezug?.csv === true ? { csv: true } : {}), ...(o.job.art === "ablage" && datevAus(o.job.bezug?.datev_paket) ? { datev: datevAus(o.job.bezug.datev_paket) } : {}) /* A-818 */, ...(o.job.art === "ablage" && umbenennenAus(o.job.bezug?.umbenennen).length ? { umbenennen: umbenennenAus(o.job.bezug.umbenennen) } : {}) /* A-924 AM ORT */, adressen: adressen(o.job),
+    leaseSchreiben(env, JSON.stringify(o ? { job_id: o.job.id, lauf_id: o.lauf_id, lease_token: o.lease_token, ...(Number.isInteger(o.lease_generation) ? { lease_generation: o.lease_generation } : {}) /* A-901: Lease-Weitergabe an x-scan */, ...(o.messung === 2 ? { messung: 2 } : {}) /* A-1071 P1: Messform des Servers */, ...(o.preisfelder === 1 ? { preisfelder: 1 } : {}) /* A-1119: Server kennt die Preisfelder */, ...(typeof o.silo === "string" ? { silo: o.silo } : {}), ...(typeof o.job.art === "string" ? { art: o.job.art } : {}), ...(skillVon(o) ? { skill: skillVon(o) } : {}) /* A-1357b: Laufwerk-Lesen nur in LAUFWERK_SKILLS (Policy) */, ...(o.job.art === "ablage" && datevAus(o.job.bezug?.datev_paket) ? { datev: datevAus(o.job.bezug.datev_paket) } : {}) /* A-818 */, ...(o.job.art === "ablage" && umbenennenAus(o.job.bezug?.umbenennen).length ? { umbenennen: umbenennenAus(o.job.bezug.umbenennen) } : {}) /* A-924 AM ORT */, adressen: adressen(o.job),
       ...(Array.isArray(o.job.bezug?.whatsapp_ids) ? { whatsapp_ids: o.job.bezug.whatsapp_ids.filter((x) => typeof x === "string" && UUID.test(x)).map((x) => x.toLowerCase()).slice(0, 50) } : {}) /* A-924 Erweiterung */,
       ...(o.job.art === "ablage" && o.job.bezug?.nur_ausfuehren === true && einsammelnMarker(o.job.bezug.einsammeln) ? { einsammeln: einsammelnMarker(o.job.bezug.einsammeln) } : {}) /* A-1109: Marker des Einsammel-Auftrags */,
       ...(WEB_ARTEN.has(o.job.art) ? { web: [...new Set(textAdressen(o.job.eingabe))] } : {}) } : {})); // A-534: art und Postfächer für die Ausnahmen der Policy; A-626 WEB: Adressen aus dem Auftrag

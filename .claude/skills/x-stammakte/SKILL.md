@@ -1,6 +1,6 @@
 ---
 name: x-stammakte
-description: Stammakten-Auftrag (Profil ingest, art stammakte; Kernregel 13) – bis zu 20 Schlüsseldokumente (Steuer, Bescheide, Urkunden, Notar, Gesellschaftsverträge, Handelsregister, Bank) aus EXAVA und Drive lesen, Mails nur über mail_lesen (Dokumente über den Helfer x-scan), Fachbegriffe übersetzen und jeden belegten Fakt mit Quelle und wörtlichem Zitat per ingest_facts (Person & Familie des Auftraggebers, eigene Gesellschaften, Partner) in die Stammakte schreiben. Fakten bleiben Vorschlag. Kein Versand, kein Entwurf, keine Rückfrage. Verwenden nur in der EXAVA-Hintergrundarbeit bei Aufträgen mit skill x-stammakte bzw. art stammakte.
+description: Stammakten-Auftrag (Profil ingest, art stammakte; Kernregel 13) – bis zu 20 Schlüsseldokumente (Steuer, Bescheide, Urkunden, Notar, Gesellschaftsverträge, Handelsregister, Bank) aus EXAVA lesen, Mails nur über mail_lesen (Dokumente über den Helfer x-scan), Fachbegriffe übersetzen und jeden belegten Fakt mit Quelle und wörtlichem Zitat per ingest_facts (Person & Familie des Auftraggebers, eigene Gesellschaften, Partner) in die Stammakte schreiben. Fakten bleiben Vorschlag. Kein Versand, kein Entwurf, keine Rückfrage. Verwenden nur in der EXAVA-Hintergrundarbeit bei Aufträgen mit skill x-stammakte bzw. art stammakte.
 effort: max
 ---
 

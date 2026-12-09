@@ -1,6 +1,6 @@
 ---
 name: x-kontierung
-description: Für die Belege eines Kontierungsauftrags (höchstens 20) je Beleg das Original zuerst in EXAVA (archiv_suchen), Drive nur als Rückfall lesen (Mails nur über mail_lesen) und genau eine begründete Kontierung mit Konfidenz über propose_booking abgeben – EXAVA bucht sie sofort (A-896) und prüft sie nach seinem Annahmevertrag ohne Nutzer, wenn sie eindeutig ist (konfidenz 1.0) oder eine Regel sie bestätigt; sonst bleibt sie Vorschlag, bestätigt und korrigiert wird über Speichern. Verwenden nur in der EXAVA-Hintergrundarbeit bei Aufträgen mit skill x-kontierung.
+description: Für die Belege eines Kontierungsauftrags (höchstens 20) je Beleg das Original nur in EXAVA (archiv_suchen; Mails nur über mail_lesen) lesen und genau eine begründete Kontierung mit Konfidenz über propose_booking abgeben – EXAVA bucht sie sofort (A-896) und prüft sie nach seinem Annahmevertrag ohne Nutzer, wenn sie eindeutig ist (konfidenz 1.0) oder eine Regel sie bestätigt; sonst bleibt sie Vorschlag, bestätigt und korrigiert wird über Speichern. Verwenden nur in der EXAVA-Hintergrundarbeit bei Aufträgen mit skill x-kontierung.
 effort: max
 ---
 
