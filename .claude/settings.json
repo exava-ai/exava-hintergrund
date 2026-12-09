@@ -11,14 +11,9 @@
       "mcp__Google-Drive__share_file",
       "mcp__Google_Drive__trash_file",
       "mcp__Google-Drive__trash_file",
-      "mcp__Google_Calendar__create_event",
-      "mcp__Google-Calendar__create_event",
-      "mcp__Google_Calendar__delete_event",
-      "mcp__Google-Calendar__delete_event",
-      "mcp__Google_Calendar__respond_to_event",
-      "mcp__Google-Calendar__respond_to_event",
-      "mcp__Google_Calendar__update_event",
-      "mcp__Google-Calendar__update_event"
+      "mcp__Google_Calendar",
+      "mcp__Google-Calendar",
+      "mcp__claude_ai_Google_Calendar"
     ]
   },
   "hooks": {
@@ -28,7 +23,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "N=/usr/bin/node; [ -x \"$N\" ] || N=/opt/node22/bin/node; d=$(/usr/bin/mktemp -d) && /usr/bin/cp \"${CLAUDE_PROJECT_DIR}/.claude/hooks/hintergrund-policy.mjs\" \"$d/hintergrund-policy.mjs\" && /usr/bin/cp \"${CLAUDE_PROJECT_DIR}/.claude/hooks/provider-vertrag.json\" \"$d/provider-vertrag.json\" && [ \"$(/usr/bin/sha256sum \"$d/hintergrund-policy.mjs\" | /usr/bin/cut -c1-64)\" = \"3f8f9a989aa2196ec92bf592e68fb6e126e1e029bc6298db6a853d09023722dc\" ] && [ \"$(/usr/bin/sha256sum \"$d/provider-vertrag.json\" | /usr/bin/cut -c1-64)\" = \"8d79b78089d56fe3911ac21799e5f241c22c13d50d0d41177059b8694c927795\" ] || { echo 'Gesperrt (G7): hintergrund-policy.mjs oder provider-vertrag.json verändert oder nicht lesbar.' >&2; exit 2; }; \"$N\" \"$d/hintergrund-policy.mjs\"; r=$?; /usr/bin/rm -rf \"$d\"; [ $r -eq 0 ] || exit 2",
+            "command": "N=/usr/bin/node; [ -x \"$N\" ] || N=/opt/node22/bin/node; d=$(/usr/bin/mktemp -d) && /usr/bin/cp \"${CLAUDE_PROJECT_DIR}/.claude/hooks/hintergrund-policy.mjs\" \"$d/hintergrund-policy.mjs\" && /usr/bin/cp \"${CLAUDE_PROJECT_DIR}/.claude/hooks/provider-vertrag.json\" \"$d/provider-vertrag.json\" && [ \"$(/usr/bin/sha256sum \"$d/hintergrund-policy.mjs\" | /usr/bin/cut -c1-64)\" = \"7f8b29ea9c5f66ed3693c8f28e25b5fad9aeb7c5a3d65ad5fea6f5603cd4ce48\" ] && [ \"$(/usr/bin/sha256sum \"$d/provider-vertrag.json\" | /usr/bin/cut -c1-64)\" = \"4438f961e6d6091d81def28f5313a6980486e3c79583bdc33a4dade744706662\" ] || { echo 'Gesperrt (G7): hintergrund-policy.mjs oder provider-vertrag.json verändert oder nicht lesbar.' >&2; exit 2; }; \"$N\" \"$d/hintergrund-policy.mjs\"; r=$?; /usr/bin/rm -rf \"$d\"; [ $r -eq 0 ] || exit 2",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -50,7 +45,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "N=/usr/bin/node; [ -x \"$N\" ] || N=/opt/node22/bin/node; d=$(/usr/bin/mktemp -d) && /usr/bin/cp \"${CLAUDE_PROJECT_DIR}/.claude/hooks/x-ausfuehrung.mjs\" \"$d/x-ausfuehrung.mjs\" && [ \"$(/usr/bin/sha256sum \"$d/x-ausfuehrung.mjs\" | /usr/bin/cut -c1-64)\" = \"ce9b6f99b59f4e7be117f0f9cfe9b354119c9d50d64ea98dd523083a5ca6024e\" ] || { echo 'Gesperrt (G7): x-ausfuehrung.mjs verändert oder nicht lesbar.' >&2; exit 2; }; \"$N\" \"$d/x-ausfuehrung.mjs\" pre; r=$?; /usr/bin/rm -rf \"$d\"; [ $r -eq 0 ] || exit 2",
+            "command": "N=/usr/bin/node; [ -x \"$N\" ] || N=/opt/node22/bin/node; d=$(/usr/bin/mktemp -d) && /usr/bin/cp \"${CLAUDE_PROJECT_DIR}/.claude/hooks/x-ausfuehrung.mjs\" \"$d/x-ausfuehrung.mjs\" && [ \"$(/usr/bin/sha256sum \"$d/x-ausfuehrung.mjs\" | /usr/bin/cut -c1-64)\" = \"f3ce970586b33df5880ec112c8c91c13c46ad9bce2eaf34c7c7bbb6964a6c328\" ] || { echo 'Gesperrt (G7): x-ausfuehrung.mjs verändert oder nicht lesbar.' >&2; exit 2; }; \"$N\" \"$d/x-ausfuehrung.mjs\" pre; r=$?; /usr/bin/rm -rf \"$d\"; [ $r -eq 0 ] || exit 2",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -61,7 +56,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "N=/usr/bin/node; [ -x \"$N\" ] || N=/opt/node22/bin/node; d=$(/usr/bin/mktemp -d) && /usr/bin/cp \"${CLAUDE_PROJECT_DIR}/.claude/hooks/x-ausfuehrung.mjs\" \"$d/x-ausfuehrung.mjs\" && [ \"$(/usr/bin/sha256sum \"$d/x-ausfuehrung.mjs\" | /usr/bin/cut -c1-64)\" = \"ce9b6f99b59f4e7be117f0f9cfe9b354119c9d50d64ea98dd523083a5ca6024e\" ] || { echo 'Gesperrt (G7): x-ausfuehrung.mjs verändert oder nicht lesbar.' >&2; exit 2; }; \"$N\" \"$d/x-ausfuehrung.mjs\" pre; r=$?; /usr/bin/rm -rf \"$d\"; [ $r -eq 0 ] || exit 2",
+            "command": "N=/usr/bin/node; [ -x \"$N\" ] || N=/opt/node22/bin/node; d=$(/usr/bin/mktemp -d) && /usr/bin/cp \"${CLAUDE_PROJECT_DIR}/.claude/hooks/x-ausfuehrung.mjs\" \"$d/x-ausfuehrung.mjs\" && [ \"$(/usr/bin/sha256sum \"$d/x-ausfuehrung.mjs\" | /usr/bin/cut -c1-64)\" = \"f3ce970586b33df5880ec112c8c91c13c46ad9bce2eaf34c7c7bbb6964a6c328\" ] || { echo 'Gesperrt (G7): x-ausfuehrung.mjs verändert oder nicht lesbar.' >&2; exit 2; }; \"$N\" \"$d/x-ausfuehrung.mjs\" pre; r=$?; /usr/bin/rm -rf \"$d\"; [ $r -eq 0 ] || exit 2",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -74,7 +69,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "N=/usr/bin/node; [ -x \"$N\" ] || N=/opt/node22/bin/node; d=$(/usr/bin/mktemp -d) && /usr/bin/cp \"${CLAUDE_PROJECT_DIR}/.claude/hooks/x-ausfuehrung.mjs\" \"$d/x-ausfuehrung.mjs\" && [ \"$(/usr/bin/sha256sum \"$d/x-ausfuehrung.mjs\" | /usr/bin/cut -c1-64)\" = \"ce9b6f99b59f4e7be117f0f9cfe9b354119c9d50d64ea98dd523083a5ca6024e\" ] || { echo 'Gesperrt (G7): x-ausfuehrung.mjs verändert oder nicht lesbar.' >&2; exit 2; }; \"$N\" \"$d/x-ausfuehrung.mjs\" post; r=$?; /usr/bin/rm -rf \"$d\"; exit 0",
+            "command": "N=/usr/bin/node; [ -x \"$N\" ] || N=/opt/node22/bin/node; d=$(/usr/bin/mktemp -d) && /usr/bin/cp \"${CLAUDE_PROJECT_DIR}/.claude/hooks/x-ausfuehrung.mjs\" \"$d/x-ausfuehrung.mjs\" && [ \"$(/usr/bin/sha256sum \"$d/x-ausfuehrung.mjs\" | /usr/bin/cut -c1-64)\" = \"f3ce970586b33df5880ec112c8c91c13c46ad9bce2eaf34c7c7bbb6964a6c328\" ] || { echo 'Gesperrt (G7): x-ausfuehrung.mjs verändert oder nicht lesbar.' >&2; exit 2; }; \"$N\" \"$d/x-ausfuehrung.mjs\" post; r=$?; /usr/bin/rm -rf \"$d\"; exit 0",
             "timeout": 30
           }
         ]

@@ -19,11 +19,13 @@
 //   A-930 (Weg A): dritter Helfer x-drive-batch (Ausführungsauftrag bezug.nur_ausfuehren) – im Helfer EXAVA nur ausfuehrung_liste, exava_datei_lesen und heartbeat_job (Lease per updatedInput
 //   wie A-901), Drive lesend plus am Ort umbenennen und WhatsApp-Upload nach hygieneAusnahme (dieselben Prüfungen wie im Hauptlauf), Bash nur curl -o von der download_url (BASH_LADEN);
 //   EXAVA nur vom Connector „EXAVA Hintergrund“ und nur die Werkzeuge in EXAVA_WERKZEUGE (der Server prüft Profil, Auftrag und Lease zusätzlich);
-//   Google Drive und Google Calendar nur Werkzeuge der Klasse „lesen“ mit Profil recherche und nur geprüfte Eingabefelder (Gmail steht nur noch für die UUID-Zuordnung im Vertrag);
-//   A-531 F1 (Grundregel 7, A-498/E-1109: „Lesen frei“): jeder andere Connector lesend nach lesend() aus sperre.mjs (wortgleich), außer Mail-Werkzeugen (A-1142); schreibend nur gesteuert (MCP-1, unten), UUID-Namen und ungültige Zeichen sonst capability_missing; EXAVA-Namen bleiben gesperrt;
+//   Google Drive nur Werkzeuge der Klasse „lesen“ mit Profil recherche, nur geprüfte Eingabefelder und nur in den Skills aus LAUFWERK_SKILLS (A-1357b, E-1581: Einzug, Ablage,
+//   Datei-Berechtigung – Skill aus der Lease); Google Calendar ganz gesperrt (Gmail steht nur noch für die UUID-Zuordnung im Vertrag);
+//   A-531 F1 (Grundregel 7, A-498/E-1109: „Lesen frei“): jeder andere Connector lesend nach lesend() aus sperre.mjs (wortgleich), außer Mail-Werkzeugen (A-1142), Kalender-Lesern und
+//   Microsoft-Laufwerken außerhalb von LAUFWERK_SKILLS (A-1357b, fremdLaufwerk); schreibend nur gesteuert (MCP-1, unten), UUID-Namen und ungültige Zeichen sonst capability_missing; EXAVA-Namen bleiben gesperrt;
 //   COMPLIANCE H1: fetch nur ohne method/mit GET/HEAD und ohne Body, query nur mit einer select/with-Anweisung ohne Schreibwörter (eingabeLesend); H2: curl PUT nur an lease.upload_hosts.
-//   A-608 BELEG-ORIGINAL (E-1120 Regel 1): im Auftrag belegsuche ist ein Upload nur das Original, das x-ausfuehrung.mjs aus Drive download_file_content geschrieben hat (SHA-256 in
-//   lease.originale, hier über die Datei neu gerechnet); Write/Edit und pdf.py sind dort gesperrt – ein selbst erzeugtes Dokument ist nie ein Belegoriginal.
+//   A-608 BELEG-ORIGINAL (E-1120 Regel 1), A-1357b (E-1581): im Auftrag belegsuche gibt es kein Original aus dem Laufwerk mehr (das Original liegt in EXAVA, submit_evidence mit dokument_id);
+//   Write/Edit und pdf.py sind dort gesperrt – ein selbst erzeugtes Dokument ist nie ein Belegoriginal.
 //   A-1376: der CSV-Modus der Belegsuche (A-657/A-658) ist abgerissen; Write, Edit, andere Ziele und Skripte bleiben dort gesperrt (A-1142: pdf.py --mail für Gmail-Rohmails entfällt).
 //   A-846 (E-1143): in den Entwurfsaufträgen SPIEGEL_ARTEN ist ein curl PUT an eine gemerkte Upload-URL eines Originals (lease.spiegel, purpose dokument_original) nur für genau die Datei frei,
 //   die x-ausfuehrung.mjs aus Drive abgelegt hat (lease.originale, Prüfsumme hier neu gerechnet und gleich der angemeldeten).
@@ -102,6 +104,32 @@ export function mailName(t) {
 }
 /** A-1142: Sperrtext (ein Satz) – geht über den bestehenden Fehler-Radar-Weg (arbeit/hook-blocks.jsonl → hook_blocks) an EXAVA. */
 export const MAIL_SPERRE = "Mails liest die Routine nur über EXAVA (mail_lesen).";
+/** A-1357b (E-1581, Bauherr 08.12.2026: „Wir suchen mit KI-Werkzeugen NIEMALS live in Gmail, Google Drive oder Google Kalender!“): Laufwerk-Lesen (Google Drive, OneDrive, SharePoint) nur
+ *  in den Skills des festen Einzugs, der Ablage nach Auftrag und der Datei-Berechtigungsprüfung (Skill aus der Lease, x-ausfuehrung.mjs; Helfer x-scan und x-drive-batch erben ihn); jeder
+ *  Kalender-Connector immer gesperrt – Termine nur über EXAVA. Andere fremde Connectoren lesen weiter frei (A-498). */
+export const LAUFWERK_SKILLS = new Set(["x-synchronisation", "x-erschliessung", "x-ablage", "x-datev-ablage", "x-berechtigung"]);
+export const LAUFWERK_SPERRE = "Unterlagen liest die Routine nur aus EXAVA (archiv_suchen, exava_datei_lesen, mail_lesen, read_knowledge) – Laufwerke nur im Einzug, in der Ablage und in der Berechtigungsprüfung (E-1581).";
+export const KALENDER_SPERRE = "Termine liest die Routine nur über EXAVA (read_knowledge, context_profile termine) – kein Kalender-Connector (E-1581).";
+const KALENDER_NAME = /calendar|kalender/, LAUFWERK_NAME = /(^|_)(google_)?drive($|_)|onedrive|sharepoint/, LAUFWERK_MERKMAL = /sharepoint|onedrive|\/drives?\/|\/sites\/|driveitem|graph\.microsoft\.com|drive\.google\.com|docs\.google\.com/i;
+const MICROSOFT_SERVER = /onedrive|sharepoint|outlook|hotmail|(^|_)(microsoft|ms|office|m365|ms365|o365|office365)(_|\d|$)/;
+const KALENDER_WORT = new Set(["calendar", "calendars", "event", "events", "meeting", "meetings", "availability", "freebusy", "schedule", "schedules"]);
+/** A-1357b: Werkzeug eines fremden Connectors (ohne Vertrag, kein Mail-Werkzeug) → "kalender" | "laufwerk" | null. Microsoft-Connectoren (Name) ganz; ein Connector mit Kalender- bzw.
+ *  Laufwerk-Namen; per UUID-Namen über den Werkzeugnamen bzw. ein Laufwerk-Merkmal der Eingabe. Rein. */
+export function fremdLaufwerk(server, werkzeug, ti) {
+  const s = String(server ?? ""), w = String(werkzeug ?? "").toLowerCase(), ms = MICROSOFT_SERVER.test(s), uuid = UUID_SERVER.test(s);
+  if (KALENDER_NAME.test(s) || ((ms || uuid) && (KALENDER_NAME.test(w) || woerter(werkzeug).some((x) => KALENDER_WORT.has(x))))) return "kalender";
+  if (ms || LAUFWERK_NAME.test(s) || (uuid && /onedrive|sharepoint|outlook/.test(w))) return "laufwerk";
+  if (!uuid) return null;
+  const e = teileDer(ti ?? {});
+  return e && LAUFWERK_MERKMAL.test([...e.texte, ...e.paare.map(([k]) => k)].join(" ")) ? "laufwerk" : null;
+}
+/** A-1357b: nur Werkzeuge mit einem Lesewort im Namen (irgendwo, z. B. sharepoint_search) und ohne Schreibwort – Schreiben fremder Connectoren entscheidet weiter x-ausfuehrung.mjs (Freigabe);
+ *  Vertragsserver (Gmail, Drive, Kalender) und EXAVA (auch EXAVA-Werkzeuge unter einem UUID-Namen) nie hier. */
+export function laufwerkLesen(teile, ti) {
+  if (!teile || VERTRAG_SERVER.has(teile.server) || teile.server.startsWith("exava") || EXAVA_WERKZEUGE.has(teile.werkzeug) || EXAVA_BEKANNT.has(teile.werkzeug)) return null; // EXAVA per UUID: der EXAVA-Zweig
+  const ws = woerter(teile.werkzeug);
+  return ws.some((x) => LESEN.has(x)) && !ws.some((x) => SCHREIBEN.has(x)) ? fremdLaufwerk(teile.server, teile.werkzeug, ti) : null;
+}
 /** A-1142: allgemeiner Leser ohne Fachwort (read_resource, fetch, get_item, search …) – auf einem Mail- bzw. Microsoft-Connector nur mit Dateimerkmal und ohne Mailmerkmal in der Eingabe
  *  (OneDrive/SharePoint-Datei frei, Mail gesperrt; unklar → gesperrt, fail closed). */
 const GENERISCH = new Set(["resource", "resources", "item", "items", "content", "contents", "object", "objects", "uri", "url", "data", "by", "id", "ids", "entity", "record", "records"]);
@@ -154,7 +182,7 @@ export const BASH_WC = new RegExp(String.raw`^/usr/bin/wc -c ${SHA_DATEI}(?: ${S
 const MAXZEIT = String.raw`(?: --max-time 120)?`;
 export const BASH_LADEN = new RegExp(String.raw`^/usr/bin/curl -q -sSfL${MAXZEIT} -o ${GELADEN} "https://([A-Za-z0-9.-]+)/storage/v1/object/sign/belege/[A-Za-z0-9/._%-]+\?token=[A-Za-z0-9._-]+(?:&download=[A-Za-z0-9._%()~+-]*)?"$`); // A-632 FOLGE: „+“ = Leerzeichen im Dateinamen
 export const BASH_CURL = new RegExp(String.raw`^/usr/bin/curl -q -sSf${MAXZEIT} -X PUT --data-binary @${DATEI} -H "content-type: ${MIME}" "https://([A-Za-z0-9.-]+)/storage/v1/object/upload/sign/belege/[A-Za-z0-9/._%-]+\?token=[A-Za-z0-9._-]+"$`);
-/** A-608 BELEG-ORIGINAL: Upload des Originals (Datei vom Hook unter arbeit/drive-<fileId>.<endung>, Typ wie beleg_original; A-1142: keine Gmail-Originale mehr – Mails nur über EXAVA). */
+/** A-846: Upload eines Originals für einen Anhang (Datei vom Hook unter arbeit/drive-<fileId>.<endung>, Typ wie beleg_original; A-1142: keine Gmail-Originale – Mails nur über EXAVA). */
 export const BASH_CURL_ORIGINAL = new RegExp(String.raw`^/usr/bin/curl -q -sSf${MAXZEIT} -X PUT --data-binary @(arbeit/drive-[A-Za-z0-9_-]{6,120}\.(?:pdf|jpg|png|tif)) -H "content-type: (?:application/pdf|image/jpeg|image/png|image/tiff)" "https://([A-Za-z0-9.-]+)/storage/v1/object/upload/sign/belege/[A-Za-z0-9/._%-]+\?token=[A-Za-z0-9._-]+"$`);
 /** A-626 WEB: öffentliche Datei laden – dieselbe Form wie BASH_LADEN, Adresse aus lease.web (webPruefen); URL ohne Leerraum, Anführungszeichen, Dollar, Backtick und Backslash. */
 export const BASH_WEB = new RegExp(String.raw`^/usr/bin/curl -q -sSfL${MAXZEIT} -o ${GELADEN} "(https://[^"\s$\x60\\]{1,2000})"$`);
@@ -189,16 +217,13 @@ export function bashPruefen(ti) {
   if (!BASH_LADEN.test(c) && BASH_WEB.test(c) && (!WEB_ARTEN.has(leaseArt()) || !leaseWeb().includes(webAdresse(BASH_WEB.exec(c)[1])))) return nein("Bash", "curl -o aus dem Web nur in Arbeits-, Prüf- und Antwortaufträgen und nur von einer Adresse aus dem Auftrag, aus WebSearch-Treffern oder einem Link einer geöffneten Seite."); // A-626 WEB
   return frei();
 }
-/** A-608 BELEG-ORIGINAL: Auftrag belegsuche – nur sha256sum und curl PUT des Originals; die Prüfsumme der Datei (kein Verweis) muss in lease.originale stehen, der Host in lease.upload_hosts. */
+/** A-608 BELEG-ORIGINAL, A-1357b (E-1581), A-1376: Auftrag belegsuche – nur sha256sum, wc -c und curl -o des Originals aus exava_datei_lesen; kein Upload mehr (der CSV-Modus ist
+ *  abgerissen, ein Original aus dem Laufwerk gibt es nicht – das Original liegt in EXAVA). Host aus lease.upload_hosts. */
 export function originalPruefen(c) {
-  const m = BASH_CURL_ORIGINAL.exec(c), l = BASH_LADEN.exec(c);
-  if (c.includes("..") || !(BASH_SHA.test(c) || BASH_WC.test(c) || m || l)) return nein("Bash", "im Auftrag belegsuche nur sha256sum, wc -c, curl -o des Originals aus exava_datei_lesen und curl PUT des aus Drive geladenen Originals.");
-  if (l) return leaseUploadHosts().includes(l[1].toLowerCase()) ? frei() : nein("Bash", "curl -o nur vom Host der download_url aus exava_datei_lesen (Lease)."); // A-1225 B2.1: Original aus EXAVA lesen – hochgeladen wird weiter nur das gemerkte Drive-Original
-  if (!m) return frei();
-  const p = join(projektDir(), m[1]); let h = "";
-  try { if (!lstatSync(p).isSymbolicLink()) h = createHash("sha256").update(readFileSync(p)).digest("hex"); } catch { /* fehlt */ }
-  if (!h || !leaseOriginale().some((o) => o.sha256 === h && o.datei === m[1])) return nein("Bash", "Upload nur für das Original, das der Hook aus Drive download_file_content gemerkt hat (Prüfsumme).");
-  return leaseUploadHosts().includes(m[2].toLowerCase()) ? frei() : nein("Bash", "curl PUT nur an den Host der Upload-URL aus prepare_file_upload (Lease).");
+  const l = BASH_LADEN.exec(c);
+  if (c.includes("..") || !(BASH_SHA.test(c) || BASH_WC.test(c) || l)) return nein("Bash", "im Auftrag belegsuche nur sha256sum, wc -c und curl -o des Originals aus exava_datei_lesen – kein Upload (CSV-Modus abgerissen, A-1376), kein Original aus dem Laufwerk (E-1581).");
+  if (l) return leaseUploadHosts().includes(l[1].toLowerCase()) ? frei() : nein("Bash", "curl -o nur vom Host der download_url aus exava_datei_lesen (Lease)."); // A-1225 B2.1: Original aus EXAVA lesen
+  return frei();
 }
 /** A-846 (E-1143): curl PUT an eine gemerkte Upload-URL eines Originals (lease.spiegel) nur in SPIEGEL_ARTEN und nur für genau das Original, das der Hook abgelegt hat (lease.originale)
  *  und dessen Prüfsumme der Anmeldung entspricht. Erkannt am signierten Token der URL (nicht an der Schreibweise des Pfads); kein gemerkter Token → null (die übrigen Regeln gelten). */
@@ -223,6 +248,8 @@ export function schreibPruefen(name, ti) {
 }
 /** A-534: Auftragsart aus der Lease (.exava/lease.json, nur von x-ausfuehrung.mjs geschrieben); ohne gültige Lease null. */
 export function leaseArt() { return leaseRoh()?.art ?? null; }
+/** A-1357b: Skill des Auftrags aus der Lease (x-ausfuehrung.mjs aus anweisung.skill bzw. job.skill von arbeit_holen); ohne gültigen Wert null (Laufwerk gesperrt, fail closed). */
+export function leaseSkill() { const k = leaseRoh()?.skill; return typeof k === "string" && /^x-[a-z-]{2,40}$/.test(k) ? k : null; }
 /** A-818 (G5): DATEV-Paket des Ablage-Auftrags (lease.datev, erneut geprüft); sonst null. */
 export function leaseDatev() { return leaseArt() === "ablage" ? datevAus(leaseRoh()?.datev) : null; }
 /** A-534: vom PostToolUse-Hook bestätigte eigene Ordner (get_file_permissions, Eigentümer ist ein verbundenes Postfach); sonst leer. */
@@ -281,9 +308,9 @@ const rueckName = (fileId, n) => { const l = leaseRoh() ?? {};
   return l.einsammeln?.ruecknahme === true && Array.isArray(l.verschieben) && l.verschieben.some((x) => x?.file_id === fileId && x.titel === n && EINSAMMELN_ORTE.includes(x.quelle)) && rueckNameSicher(n); };
 /** A-531 COMPLIANCE H2: Hosts der Upload-URLs, die x-ausfuehrung.mjs (PostToolUse) aus der Antwort von prepare_file_upload in die Lease schreibt; sonst leer. */
 export function leaseUploadHosts() { const h = leaseRoh()?.upload_hosts; return Array.isArray(h) ? h.filter((x) => typeof x === "string") : []; }
-/** A-608 BELEG-ORIGINAL: von x-ausfuehrung.mjs gemerkte Originale { datei, sha256 }; sonst leer. */
 /** A-846: gemerkte Upload-URLs der Originale für Anhänge (x-ausfuehrung.mjs uploadHostMerken, purpose dokument_original). */
 export function leaseSpiegel() { const o = leaseRoh()?.spiegel; return Array.isArray(o) ? o.filter((x) => x && typeof x.url === "string" && /^[0-9a-f]{64}$/.test(String(x.sha256))) : []; }
+/** A-846: von x-ausfuehrung.mjs gemerkte Originale { datei, sha256 } (Laufwerk-Datei für einen Anhang); sonst leer. */
 export function leaseOriginale() { const o = leaseRoh()?.originale; return Array.isArray(o) ? o.filter((x) => x && typeof x.datei === "string" && /^[0-9a-f]{64}$/.test(String(x.sha256))) : []; }
 /** A-626 WEB: Adressen, die die Routine öffnen darf – x-ausfuehrung.mjs merkt sie aus job.eingabe, WebSearch-Treffern und Links geöffneter Seiten; sonst leer. */
 export function leaseWeb() { const w = leaseRoh()?.web; return Array.isArray(w) ? w.filter((x) => typeof x === "string") : []; }
@@ -738,6 +765,9 @@ function entscheideEingabe(eingabe, vertrag) {
   if (!teile && !scan && (name === "WebSearch" || name === "WebFetch")) return webPruefen(name, eingabe.tool_input); // A-626 WEB
   if (!teile) return (scan ? SCAN_EINGEBAUT : EINGEBAUT).has(name) ? frei() : nein(name, "nur Read, Glob, Grep, Skill, ToolSearch, TodoWrite (Shell nur in festen Formen, Web nur in Arbeits-, Prüf- und Antwortaufträgen, Schreiben nur unter arbeit/, Helfer nur x-scan).");
   if (mailWerkzeug(teile, eingabe.tool_input, vertrag)) return nein(name, MAIL_SPERRE); // A-1142 (E-1348): Hauptlauf und jeder Helfer, Name und UUID – vor jedem anderen Zweig
+  const lw = laufwerkLesen(teile, eingabe.tool_input); // A-1357b (E-1581): fremder Kalender- bzw. Laufwerk-Leser (auch Namen wie sharepoint_search, die sonst als gesteuert durchgingen)
+  if (lw === "kalender") return nein(name, KALENDER_SPERRE);
+  if (lw === "laufwerk" && !LAUFWERK_SKILLS.has(leaseSkill())) return nein(name, LAUFWERK_SPERRE);
   if (scan && eingabe.agent_type === SCAN_AGENT && teile.server === EXAVA_SERVER && teile.werkzeug === SCAN_EXAVA) return scanIngest(name, eingabe.tool_input, eingabe.agent_id); // A-901: genau dieses EXAVA-Werkzeug, Lease vom Hook
   if (scan && eingabe.agent_type === DRIVE_AGENT && teile.server === EXAVA_SERVER) return driveBatchExava(name, teile.werkzeug, eingabe.tool_input, eingabe.agent_id); // A-930
   if (scan && (teile.server === EXAVA_SERVER || teile.server.startsWith("exava") || gesteuert(teile))) return nein(name, `im Helfer ${SCAN_AGENT} nur ${SCAN_EXAVA} von „EXAVA Hintergrund“, keine anderen EXAVA- und keine Schreibwerkzeuge.`);
@@ -764,6 +794,8 @@ function entscheideEingabe(eingabe, vertrag) {
   if (!e) return nein(name, `nicht im Werkzeugvertrag (${v.version}), gesperrt bis geprüft.`);
   const hy = scan && eingabe.agent_type !== DRIVE_AGENT ? null : hygieneAusnahme(server, teile.werkzeug, eingabe.tool_input ?? {}); // A-534; A-930: x-drive-batch benennt am Ort um und lädt WhatsApp-Dokumente hoch (dieselben Prüfungen)
   if (hy) return hy;
+  if (server === "google_calendar") return nein(name, KALENDER_SPERRE); // A-1357b (E-1581): kein Kalender-Werkzeug, auch nicht lesend (Vertrag: alle gesperrt)
+  if (server === "google_drive" && e.klasse === "lesen" && !LAUFWERK_SKILLS.has(leaseSkill())) return nein(name, LAUFWERK_SPERRE); // A-1357b: Laufwerk nur Einzug, Ablage, Datei-Berechtigung
   if (e.klasse !== "lesen" || !e.profile.includes(PROFIL)) return nein(name, "nur lesen: senden, Entwürfe, Labels, teilen, schreiben und löschen sind gesperrt.");
   const ti = eingabe.tool_input ?? {};
   if (typeof ti !== "object" || Array.isArray(ti)) return nein(name, "Werkzeugeingabe nicht lesbar.");

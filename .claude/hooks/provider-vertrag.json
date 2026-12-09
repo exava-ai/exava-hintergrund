@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-16.1",
+  "version": "2026-12-09.1",
   "server": {
     "gmail": {
       "apply_sensitive_message_label": {
@@ -443,48 +443,22 @@
         "schema_sha256": null
       },
       "get_event": {
-        "klasse": "lesen",
-        "profile": [
-          "recherche",
-          "ingest"
-        ],
-        "felder": [
-          "calendarId",
-          "eventId"
-        ],
-        "schema_sha256": "ce213bc4c2d8c9c670e5b83dd576316410ae4ab5dbb3dfd2ab853d595723e9d0"
+        "klasse": "gesperrt",
+        "profile": [],
+        "felder": [],
+        "schema_sha256": null
       },
       "list_calendars": {
-        "klasse": "lesen",
-        "profile": [
-          "recherche",
-          "ingest"
-        ],
-        "felder": [
-          "pageSize",
-          "pageToken"
-        ],
-        "schema_sha256": "f432ff05594d9244f2356204910fc2d6dd39ed47bfcbc45c42d1c093b90fa94a"
+        "klasse": "gesperrt",
+        "profile": [],
+        "felder": [],
+        "schema_sha256": null
       },
       "list_events": {
-        "klasse": "lesen",
-        "profile": [
-          "recherche",
-          "ingest"
-        ],
-        "felder": [
-          "calendarId",
-          "endTime",
-          "eventType",
-          "eventTypeFilter",
-          "fullText",
-          "orderBy",
-          "pageSize",
-          "pageToken",
-          "startTime",
-          "timeZone"
-        ],
-        "schema_sha256": "ffeac43439a39df2cfcaa399c9fca315b0f1e9d1c0693b604eee53e3caf4b79c"
+        "klasse": "gesperrt",
+        "profile": [],
+        "felder": [],
+        "schema_sha256": null
       },
       "respond_to_event": {
         "klasse": "gesperrt",
@@ -493,33 +467,16 @@
         "schema_sha256": null
       },
       "search_events": {
-        "klasse": "lesen",
-        "profile": [
-          "recherche",
-          "ingest"
-        ],
-        "felder": [
-          "pageSize",
-          "pageToken",
-          "query"
-        ],
-        "schema_sha256": "112c5d6085b3aee21d686aa2b65ba7368c0e2550e720fa802dde8251f89260e6"
+        "klasse": "gesperrt",
+        "profile": [],
+        "felder": [],
+        "schema_sha256": null
       },
       "suggest_time": {
-        "klasse": "lesen",
-        "profile": [
-          "recherche",
-          "ingest"
-        ],
-        "felder": [
-          "attendeeEmails",
-          "durationMinutes",
-          "endTime",
-          "preferences",
-          "startTime",
-          "timeZone"
-        ],
-        "schema_sha256": "ce96c839082ca61605f65dfe7f911da86293c38022d52e0388eba821b032265c"
+        "klasse": "gesperrt",
+        "profile": [],
+        "felder": [],
+        "schema_sha256": null
       },
       "update_event": {
         "klasse": "gesperrt",

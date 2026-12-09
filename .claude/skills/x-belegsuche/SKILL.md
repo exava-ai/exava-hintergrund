@@ -1,6 +1,6 @@
 ---
 name: x-belegsuche
-description: Kernregel 3 „Bankabgleich, Belegsuche & Kontierung“ – zu den offenen Bankumsätzen eines Auftrags die Belege in EXAVA (archiv_suchen, Mails nur über mail_lesen), Drive nur als Rückfall gezielt suchen (der Bankumsatz führt); je Umsatz einen begründeten Evidenzvorschlag mit Konfidenz einreichen (Original nach Abschnitt 3a). Ohne Versand, nie Absender anschreiben, ohne Rückfrage vor Tag 5. Verwenden nur in der EXAVA-Hintergrundarbeit bei Aufträgen mit skill x-belegsuche.
+description: Kernregel 3 „Bankabgleich, Belegsuche & Kontierung“ – zu den offenen Bankumsätzen eines Auftrags die Belege nur in EXAVA (archiv_suchen, Mails nur über mail_lesen) gezielt suchen (der Bankumsatz führt); je Umsatz einen begründeten Evidenzvorschlag mit Konfidenz einreichen (Original nach Abschnitt 3a). Ohne Versand, nie Absender anschreiben, ohne Rückfrage vor Tag 5. Verwenden nur in der EXAVA-Hintergrundarbeit bei Aufträgen mit skill x-belegsuche.
 effort: max
 ---
 
