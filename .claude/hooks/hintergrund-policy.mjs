@@ -24,8 +24,7 @@
 //   COMPLIANCE H1: fetch nur ohne method/mit GET/HEAD und ohne Body, query nur mit einer select/with-Anweisung ohne Schreibwörter (eingabeLesend); H2: curl PUT nur an lease.upload_hosts.
 //   A-608 BELEG-ORIGINAL (E-1120 Regel 1): im Auftrag belegsuche ist ein Upload nur das Original, das x-ausfuehrung.mjs aus Drive download_file_content geschrieben hat (SHA-256 in
 //   lease.originale, hier über die Datei neu gerechnet); Write/Edit und pdf.py sind dort gesperrt – ein selbst erzeugtes Dokument ist nie ein Belegoriginal.
-//   A-657/A-658 (Go Bauherr 22.10.2026) dort nur: im CSV-Modus (lease.csv) einmal Write von arbeit/belegsuche-<kürzel>.csv und curl PUT dieser CSV (A-1142: pdf.py --mail für
-//   Gmail-Rohmails entfällt). Edit, andere Ziele und Skripte bleiben gesperrt.
+//   A-1376: der CSV-Modus der Belegsuche (A-657/A-658) ist abgerissen; Write, Edit, andere Ziele und Skripte bleiben dort gesperrt (A-1142: pdf.py --mail für Gmail-Rohmails entfällt).
 //   A-846 (E-1143): in den Entwurfsaufträgen SPIEGEL_ARTEN ist ein curl PUT an eine gemerkte Upload-URL eines Originals (lease.spiegel, purpose dokument_original) nur für genau die Datei frei,
 //   die x-ausfuehrung.mjs aus Drive abgelegt hat (lease.originale, Prüfsumme hier neu gerechnet und gleich der angemeldeten).
 //   A-818 (G5, Go Bauherr 28.10.2026): im Ablage-Auftrag mit job.bezug.datev_paket zusätzlich curl -o und sha256sum genau dieser Paket-ZIP, die drei Ordner aus lease.datev und der ZIP-Platzhalter
@@ -157,9 +156,6 @@ export const BASH_LADEN = new RegExp(String.raw`^/usr/bin/curl -q -sSfL${MAXZEIT
 export const BASH_CURL = new RegExp(String.raw`^/usr/bin/curl -q -sSf${MAXZEIT} -X PUT --data-binary @${DATEI} -H "content-type: ${MIME}" "https://([A-Za-z0-9.-]+)/storage/v1/object/upload/sign/belege/[A-Za-z0-9/._%-]+\?token=[A-Za-z0-9._-]+"$`);
 /** A-608 BELEG-ORIGINAL: Upload des Originals (Datei vom Hook unter arbeit/drive-<fileId>.<endung>, Typ wie beleg_original; A-1142: keine Gmail-Originale mehr – Mails nur über EXAVA). */
 export const BASH_CURL_ORIGINAL = new RegExp(String.raw`^/usr/bin/curl -q -sSf${MAXZEIT} -X PUT --data-binary @(arbeit/drive-[A-Za-z0-9_-]{6,120}\.(?:pdf|jpg|png|tif)) -H "content-type: (?:application/pdf|image/jpeg|image/png|image/tiff)" "https://([A-Za-z0-9.-]+)/storage/v1/object/upload/sign/belege/[A-Za-z0-9/._%-]+\?token=[A-Za-z0-9._-]+"$`);
-/** A-657/A-658: ausgefüllte CSV der Belegsuche (eine Gesellschaft je Auftrag) – nur im CSV-Modus (lease.csv). */
-const CSV_BELEG = String.raw`arbeit/belegsuche-[A-Za-z0-9._-]{1,60}\.csv`;
-export const BASH_CURL_CSV = new RegExp(String.raw`^/usr/bin/curl -q -sSf${MAXZEIT} -X PUT --data-binary @(${CSV_BELEG}) -H "content-type: text/csv" "https://([A-Za-z0-9.-]+)/storage/v1/object/upload/sign/belege/[A-Za-z0-9/._%-]+\?token=[A-Za-z0-9._-]+"$`);
 /** A-626 WEB: öffentliche Datei laden – dieselbe Form wie BASH_LADEN, Adresse aus lease.web (webPruefen); URL ohne Leerraum, Anführungszeichen, Dollar, Backtick und Backslash. */
 export const BASH_WEB = new RegExp(String.raw`^/usr/bin/curl -q -sSfL${MAXZEIT} -o ${GELADEN} "(https://[^"\s$\x60\\]{1,2000})"$`);
 /** A-818 (G5, Go Bauherr 28.10.2026): DATEV-Paket im Ablage-Auftrag – Name und Ordner nur aus lease.datev (x-ausfuehrung.mjs übernimmt job.bezug.datev_paket, nie vom Modell); Laden vom
@@ -195,11 +191,9 @@ export function bashPruefen(ti) {
 }
 /** A-608 BELEG-ORIGINAL: Auftrag belegsuche – nur sha256sum und curl PUT des Originals; die Prüfsumme der Datei (kein Verweis) muss in lease.originale stehen, der Host in lease.upload_hosts. */
 export function originalPruefen(c) {
-  const m = BASH_CURL_ORIGINAL.exec(c), k = BASH_CURL_CSV.exec(c), l = BASH_LADEN.exec(c);
-  if (c.includes("..") || !(BASH_SHA.test(c) || BASH_WC.test(c) || m || k || l)) return nein("Bash", "im Auftrag belegsuche nur sha256sum, wc -c, curl -o des Originals aus exava_datei_lesen und curl PUT des aus Drive geladenen Originals bzw. der CSV (CSV-Modus).");
+  const m = BASH_CURL_ORIGINAL.exec(c), l = BASH_LADEN.exec(c);
+  if (c.includes("..") || !(BASH_SHA.test(c) || BASH_WC.test(c) || m || l)) return nein("Bash", "im Auftrag belegsuche nur sha256sum, wc -c, curl -o des Originals aus exava_datei_lesen und curl PUT des aus Drive geladenen Originals.");
   if (l) return leaseUploadHosts().includes(l[1].toLowerCase()) ? frei() : nein("Bash", "curl -o nur vom Host der download_url aus exava_datei_lesen (Lease)."); // A-1225 B2.1: Original aus EXAVA lesen – hochgeladen wird weiter nur das gemerkte Drive-Original
-  if (k) return leaseRoh()?.csv !== true || !dateiSha(k[1]) ? nein("Bash", "CSV-Upload nur im CSV-Modus der Belegsuche (job.bezug.csv) und nur für arbeit/belegsuche-<kürzel>.csv.") // A-657
-    : leaseUploadHosts().includes(k[2].toLowerCase()) ? frei() : nein("Bash", "curl PUT nur an den Host der Upload-URL aus prepare_file_upload (Lease).");
   if (!m) return frei();
   const p = join(projektDir(), m[1]); let h = "";
   try { if (!lstatSync(p).isSymbolicLink()) h = createHash("sha256").update(readFileSync(p)).digest("hex"); } catch { /* fehlt */ }
@@ -220,14 +214,10 @@ export function spiegelPruefen(c) {
 }
 /** SHA-256 einer regulären Datei im Projekt (kein Verweis); sonst "". */
 const dateiSha = (datei) => { try { const p = join(projektDir(), datei); return lstatSync(p).isFile() ? createHash("sha256").update(readFileSync(p)).digest("hex") : ""; } catch { return ""; } };
-/** Write/Edit: nur Dateien direkt unter arbeit/ im Projekt (kein Symlink, nichts unter .claude/); im Auftrag belegsuche nie (A-608 BELEG-ORIGINAL) –
- *  außer A-657: im CSV-Modus (lease.csv) genau ein Write der neuen Datei arbeit/belegsuche-<kürzel>.csv (kein Edit, kein Überschreiben, kein Verweis). */
+/** Write/Edit: nur Dateien direkt unter arbeit/ im Projekt (kein Symlink, nichts unter .claude/); im Auftrag belegsuche nie (A-608 BELEG-ORIGINAL; A-1376: der CSV-Modus ist abgerissen). */
 export function schreibPruefen(name, ti) {
   const p = resolve(projektDir(), String(ti?.file_path ?? "")), r = relative(projektDir(), p);
-  if (leaseArt() === "belegsuche") { let neu = false; try { lstatSync(p); } catch { neu = true; }
-    return name === "Write" && leaseRoh()?.csv === true && NUR(ti, ["file_path", "content"]) && typeof ti.content === "string" && new RegExp(`^${CSV_BELEG}$`).test(r) && neu
-      && existsSync(dirname(p)) && realpathSync(dirname(p)) === join(realpathSync(projektDir()), "arbeit") ? frei()
-      : nein(name, "im Auftrag belegsuche wird nichts geschrieben – ein selbst erzeugtes Dokument ist nie ein Belegoriginal; nur im CSV-Modus einmal die neue Datei arbeit/belegsuche-<kürzel>.csv."); }
+  if (leaseArt() === "belegsuche") return nein(name, "im Auftrag belegsuche wird nichts geschrieben – ein selbst erzeugtes Dokument ist nie ein Belegoriginal.");
   const ok = /^arbeit\/[A-Za-z0-9._#-]{1,160}$/.test(r) && !r.includes("..") && (!existsSync(dirname(p)) || realpathSync(dirname(p)) === join(realpathSync(projektDir()), "arbeit")) && !(existsSync(p) && lstatSync(p).isSymbolicLink());
   return ok ? frei() : nein(name, "schreiben nur unter arbeit/ (z. B. arbeit/<name>.json).");
 }
